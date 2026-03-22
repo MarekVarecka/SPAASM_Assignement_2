@@ -118,7 +118,7 @@ int prompt_build(char *out_buf)
             ANSI_RESET,
             color_fg(g_config.time_seg.bg),   // separator fg = this bg, sep bg = next fg
             color_bg(g_config.user_seg.bg),
-            g_config.separator,
+            g_config.user_seg.enabled || g_config.host_seg.enabled ? g_config.separator: "",
             ANSI_RESET
         );
 

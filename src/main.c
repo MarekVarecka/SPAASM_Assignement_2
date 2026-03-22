@@ -69,12 +69,14 @@ static void print_usage(void)
 static int parse_args(int argc, char *argv[],
                       shell_mode_t *mode,
                       int          *port,
+                      const char **config_path,
                       int          *verbose,
                       const char  **host)
 {
     /* Defaults */
     *mode    = MODE_SERVER;
     *port    = DEFAULT_PORT;
+    *config_path = NULL;
     *verbose = 0;
     *host    = "127.0.0.1";
 
@@ -85,6 +87,17 @@ static int parse_args(int argc, char *argv[],
             print_usage();
             exit(0);
         }
+
+        /* ── Config ── */
+        else if (strcmp(argv[i], "-k") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "error: -k requires a config file path\n");
+                return -1;
+            }
+        i++;
+        *config_path = argv[i];
+        DEBUG_LOG("config path set to %s", *config_path);
+}
 
         /* ── Server mode (explicit) ── */
         else if (strcmp(argv[i], "-s") == 0) {
@@ -203,23 +216,24 @@ static int run_client(const char *host, int port)
     return 0;
 }
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
+
     shell_mode_t mode;
     int          port;
     int          verbose;
     const char  *host;
+    const char  *config_path = NULL;
 
     /* Parse all command-line arguments */
-    if (parse_args(argc, argv, &mode, &port, &verbose, &host) < 0) {
+    if (parse_args(argc, argv, &mode, &port, &config_path, &verbose, &host) < 0) {
         return 1;
     }
 
-    config_load(NULL);
-
     /* Initialise debug/verbose flag [task 13] — must be done
-     * before any DEBUG_LOG calls in server/client code */
+    * before any DEBUG_LOG calls in server/client code */
     debug_init(verbose);
+
+    config_load(config_path);
 
     DEBUG_LOG("startup: mode=%s port=%d verbose=%d host=%s",
               mode == MODE_SERVER ? "server" : "client",
