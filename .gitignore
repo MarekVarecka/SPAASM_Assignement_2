@@ -1,0 +1,4 @@
+# VScode settings
+.vscode/
+*.o
+*.a
