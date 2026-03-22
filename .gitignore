@@ -1,4 +1,7 @@
-# VScode settings
 .vscode/
 *.o
 *.a
+
+*.txt
+*.conf
+!pabloshell.conf
