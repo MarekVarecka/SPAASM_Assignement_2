@@ -5,18 +5,19 @@
  * Included by virtually every other translation unit in the project.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef SHELL_H
 #define SHELL_H
 
 #include <sys/select.h>    /* fd_set */
+#include <time.h>         /* time_t */
 
 /* ── Build-time constants ──────────────────────────────────── */
 
 #define SHELL_VERSION       "1.0"
-#define SHELL_AUTHOR        "[Your Name]"
+#define SHELL_AUTHOR        "Marek Varečka"
 #define SHELL_PURPOSE       "Interactive client-server shell (SPaASM zadanie 2)"
 
 #define MAX_CONNECTIONS     16      /* max simultaneous client connections  */
@@ -36,6 +37,7 @@ typedef struct {
     int  fd;                        /* socket file descriptor, -1 = free slot */
     char remote_addr[64];           /* human-readable IP:port or "local"       */
     int  active;                    /* 1 if slot is occupied, 0 if free        */
+    time_t last_active;             /* timestamp of last activity for timeout   */
 } conn_t;
 
 /* ── Server state ──────────────────────────────────────────── */

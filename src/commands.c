@@ -48,9 +48,9 @@ cmd_result_t cmd_help(int from_fd)
     reply(from_fd,
         "\r\n"
         "┌─────────────────────────────────────────────┐\r\n"
-        "│           SPaASM Shell  v" SHELL_VERSION "               │\r\n"
-        "│  Author : " SHELL_AUTHOR "                    │\r\n"
-        "│  Purpose: " SHELL_PURPOSE " │\r\n"
+        "│           SPaASM Shell  v" SHELL_VERSION "                │\r\n"
+        "│  Author : Marek Varečka                     │\r\n"
+        "│                                             │\r\n"
         "└─────────────────────────────────────────────┘\r\n"
         "\r\n"
         "Usage:\r\n"
@@ -173,6 +173,29 @@ cmd_result_t cmd_abort(int from_fd, server_t *srv, int target_id)
     return CMD_OK;
 }
 
+cmd_result_t cmd_cd(int from_fd, const char *path)
+{
+    /* cd with no argument goes to HOME */
+    if (!path || path[0] == '\0') {
+        path = getenv("HOME");
+        if (!path) {
+            write(from_fd, "cd: HOME not set\r\n", 18);
+            return CMD_ERROR;
+        }
+    }
+
+    if (chdir(path) < 0) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "cd: %s: No such file or directory\r\n", path);
+        int len = 0; while (buf[len]) len++;
+        write(from_fd, buf, len);
+        return CMD_ERROR;
+    }
+
+    DEBUG_LOG("cd to '%s' on fd %d", path, from_fd);
+    return CMD_OK;
+}
+
 /* ─────────────────────────────────────────────────────────────
  * cmd_dispatch()
  *
@@ -210,6 +233,16 @@ cmd_result_t cmd_dispatch(const char *line, int from_fd, server_t *srv)
         return cmd_halt(from_fd, srv);
     }
 
+    /* ── cd ── */
+    if (strncmp(line, "cd", 2) == 0 &&
+        (line[2] == '\0' || line[2] == ' ' || line[2] == '\t' ||
+        line[2] == '\r' || line[2] == '\n')) {
+
+        const char *arg = line + 2;
+        while (*arg == ' ' || *arg == '\t') arg++;  /* skip spaces */
+        return cmd_cd(from_fd, arg);
+    }
+
     /* ── abort n ── [task 4] */
     if (strncmp(line, "abort", 5) == 0 &&
         (line[5] == ' ' || line[5] == '\t')) {
@@ -235,3 +268,4 @@ cmd_result_t cmd_dispatch(const char *line, int from_fd, server_t *srv)
     /* No internal command matched */
     return CMD_NOT_FOUND;
 }
+

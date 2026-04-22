@@ -165,7 +165,12 @@ void prompt_show(int fd) {
 
     if (prompt_build(buf) < 0) {
         const char *fallback = "shell$ ";
+        if (fd == STDOUT_FILENO)
+            write(STDERR_FILENO, "", 0); /* flush nothing — just a barrier */
+
+        write(fd, "\r\n", 2);
         write(fd, fallback, 7);
+
         return;
     }
 

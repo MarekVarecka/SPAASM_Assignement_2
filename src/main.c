@@ -71,6 +71,7 @@ static int parse_args(int argc, char *argv[],
                       int          *port,
                       const char **config_path,
                       int          *verbose,
+                      int          *timeout,
                       const char  **host)
 {
     /* Defaults */
@@ -78,6 +79,7 @@ static int parse_args(int argc, char *argv[],
     *port    = DEFAULT_PORT;
     *config_path = NULL;
     *verbose = 0;
+    *timeout = 0;
     *host    = "127.0.0.1";
 
     for (int i = 1; i < argc; i++) {
@@ -97,7 +99,7 @@ static int parse_args(int argc, char *argv[],
         i++;
         *config_path = argv[i];
         DEBUG_LOG("config path set to %s", *config_path);
-}
+        }
 
         /* ── Server mode (explicit) ── */
         else if (strcmp(argv[i], "-s") == 0) {
@@ -141,6 +143,21 @@ static int parse_args(int argc, char *argv[],
         else if (strcmp(argv[i], "-v") == 0) {
             *verbose = 1;
             /* debug_init() called below after all args parsed */
+        }
+
+        /* ── Timeout [task 12] ── */
+        else if (strcmp(argv[i], "-t") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "error: -t requires a number of seconds\n");
+                return -1;
+            }
+            i++;
+            *timeout = atoi(argv[i]);
+            if (*timeout < 0) {
+                fprintf(stderr, "error: timeout must be >= 0\n");
+                return -1;
+            }
+            DEBUG_LOG("timeout set to %d seconds via -t", *timeout);
         }
 
         /* ── Unknown flag ── */
@@ -222,12 +239,15 @@ int main(int argc, char *argv[]) {
     int          port;
     int          verbose;
     const char  *host;
+    int         timeout;
     const char  *config_path = NULL;
 
     /* Parse all command-line arguments */
-    if (parse_args(argc, argv, &mode, &port, &config_path, &verbose, &host) < 0) {
+    if (parse_args(argc, argv, &mode, &port, &config_path, &verbose, &timeout, &host) < 0) {
         return 1;
     }
+
+
 
     /* Initialise debug/verbose flag [task 13] — must be done
     * before any DEBUG_LOG calls in server/client code */
@@ -235,9 +255,25 @@ int main(int argc, char *argv[]) {
 
     config_load(config_path);
 
-    DEBUG_LOG("startup: mode=%s port=%d verbose=%d host=%s",
+    /* ── Timeout priority: -t flag > env var > config file ── */
+    if (timeout > 0) {
+        /* -t flag wins over everything */
+        g_config.timeout = timeout;
+        DEBUG_LOG("timeout overridden by -t flag: %d seconds", timeout);
+    } else {
+        /* Check environment variable SHELL_TIMEOUT [task 12] */
+        const char *env_t = getenv("SHELL_TIMEOUT");
+        if (env_t && atoi(env_t) > 0) {
+            g_config.timeout = atoi(env_t);
+            DEBUG_LOG("timeout set from SHELL_TIMEOUT env: %d seconds",
+                      g_config.timeout);
+        }
+        /* else: g_config.timeout already set by config_load() */
+    }
+
+    DEBUG_LOG("startup: mode=%s port=%d verbose=%d host=%s timeout=%d",
               mode == MODE_SERVER ? "server" : "client",
-              port, verbose, host);
+              port, verbose, host, timeout);
 
     /* Dispatch to the appropriate mode */
     switch (mode) {

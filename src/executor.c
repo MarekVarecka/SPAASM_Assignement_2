@@ -26,6 +26,8 @@
  * Author:   [Your Name]
  */
 
+#define _GNU_SOURCE
+#include <fcntl.h>      /* pipe2, O_CLOEXEC                */
 #include <unistd.h>     /* fork, dup2, close, pipe, execvp */
 #include <sys/wait.h>   /* waitpid                         */
 #include <sys/types.h>  /* pid_t                           */
@@ -127,41 +129,134 @@ exec_result_t exec_simple(char **argv, int in_fd, int out_fd, int from_fd)
  * All pipe fds are tracked and closed in the parent after forking.
  * ───────────────────────────────────────────────────────────── */
 
+// exec_result_t exec_pipeline(char **cmds, int n_cmds, int from_fd)
+// {
+//     int pipes[MAX_ARGS][2];
+//     pid_t pids[MAX_ARGS];
+//     int i;
+
+//     /* Create all pipes upfront */
+//     for (i = 0; i < n_cmds - 1; i++) {
+//         if (pipe(pipes[i]) < 0) {
+//             exec_err(from_fd, "executor: pipe() failed\r\n");
+//             return EXEC_ERROR;
+//         }
+//     }
+
+//     /* Fork ALL children first — do NOT wait inside the loop */
+//     for (i = 0; i < n_cmds; i++) {
+//         char *trimmed = str_trim(cmds[i]);
+//         char *argv[MAX_ARGS];
+//         int argc = str_tokenise(trimmed, argv, MAX_ARGS);
+//         argv[argc] = NULL;
+//         if (argc == 0) { pids[i] = -1; continue; }
+
+//         int in_fd  = (i == 0)          ? -1          : pipes[i-1][0];
+//         int out_fd = (i == n_cmds - 1) ? -1          : pipes[i][1];
+//         int actual_out = (out_fd >= 0) ? out_fd : from_fd;
+
+//         pids[i] = fork();
+//         if (pids[i] < 0) {
+//             exec_err(from_fd, "executor: fork() failed\r\n");
+//             return EXEC_ERROR;
+//         }
+
+//         if (pids[i] == 0) {
+//             /* ── Child ── */
+//             if (in_fd >= 0) {
+//                 if (dup2(in_fd, STDIN_FILENO) < 0) _exit(1);
+//             }
+//             if (dup2(actual_out, STDOUT_FILENO) < 0) _exit(1);
+//             if (dup2(actual_out, STDERR_FILENO) < 0) _exit(1);
+
+//             /* Close ALL pipe ends in child — O_CLOEXEC handles this
+//                if you used pipe2, otherwise close manually */
+//             for (int j = 0; j < n_cmds - 1; j++) {
+//                 close(pipes[j][0]);
+//                 close(pipes[j][1]);
+//             }
+
+//             execvp(argv[0], argv);
+//             write(STDERR_FILENO, "command not found\r\n", 19);
+//             _exit(127);
+//         }
+
+//         /* ── Parent: close pipe ends we no longer need after each fork ── */
+//         if (in_fd >= 0)  close(in_fd);   /* read end of previous pipe */
+//         if (out_fd >= 0) close(out_fd);  /* write end of current pipe */
+//     }
+
+//     /* Now wait for ALL children */
+//     for (i = 0; i < n_cmds; i++) {
+//         if (pids[i] > 0) waitpid(pids[i], NULL, 0);
+//     }
+
+//     return EXEC_OK;
+// }
+
 exec_result_t exec_pipeline(char **cmds, int n_cmds, int from_fd)
 {
-    /* We need n_cmds-1 pipes, each with [read_end, write_end] */
-    int pipes[MAX_ARGS][2];
-    int i;
+    int fd_in = -1;   /* -1 means "use default stdin", same as their fd_in=0 */
 
-    for (i = 0; i < n_cmds - 1; i++) {
-        if (pipe(pipes[i]) < 0) {
-            exec_err(from_fd, "executor: pipe() failed\r\n");
-            DEBUG_ERR("pipe() failed at stage %d", i);
-            return EXEC_ERROR;
-        }
-        DEBUG_LOG("pipe %d: read_fd=%d write_fd=%d", i, pipes[i][0], pipes[i][1]);
-    }
-
-    for (i = 0; i < n_cmds; i++) {
-        /* Tokenise this command segment */
+    for (int i = 0; i < n_cmds; i++) {
         char *trimmed = str_trim(cmds[i]);
         char *argv[MAX_ARGS];
         int argc = str_tokenise(trimmed, argv, MAX_ARGS);
+        argv[argc] = NULL;
         if (argc == 0) continue;
 
-        /* Determine in/out fds for this stage */
-        int in_fd  = (i == 0)          ? -1 : pipes[i-1][0];
-        int out_fd = (i == n_cmds - 1) ? -1 : pipes[i][1];
+        int fd[2];
+        int has_next = (i < n_cmds - 1);
 
-        exec_simple(argv, in_fd, out_fd, from_fd);
+        /* Only create a pipe if there is a next command */
+        if (has_next) {
+            if (pipe(fd) < 0) {
+                exec_err(from_fd, "executor: pipe() failed\r\n");
+                return EXEC_ERROR;
+            }
+        }
 
-        /* Close the write end of the previous pipe in the parent —
-         * if we don't, the next command will never see EOF */
-        if (i < n_cmds - 1) close(pipes[i][1]);
+        pid_t pid = fork();
+        if (pid < 0) {
+            exec_err(from_fd, "executor: fork() failed\r\n");
+            return EXEC_ERROR;
+        }
+
+        if (pid == 0) {
+            /* ── Child ── */
+            if (fd_in >= 0)
+                dup2(fd_in, STDIN_FILENO);   /* read from previous pipe */
+
+            if (has_next)
+                dup2(fd[1], STDOUT_FILENO);  /* write to next pipe */
+            else {
+                /* Last command — send output back to client */
+                int actual_out = (from_fd == STDIN_FILENO)
+                                 ? STDOUT_FILENO : from_fd;
+                dup2(actual_out, STDOUT_FILENO);
+                dup2(actual_out, STDERR_FILENO);
+            }
+
+            /* Close all pipe fds in child before exec */
+            if (fd_in >= 0) close(fd_in);
+            if (has_next) { close(fd[0]); close(fd[1]); }
+
+            execvp(argv[0], argv);
+            write(STDERR_FILENO, "command not found\r\n", 19);
+            _exit(127);
+        }
+
+        /* ── Parent ── */
+        if (fd_in >= 0) close(fd_in);   /* done with previous read end */
+        if (has_next) {
+            close(fd[1]);               /* close write end — child has it */
+            fd_in = fd[0];              /* carry read end to next iteration */
+        } else {
+            fd_in = -1;
+        }
+
+        wait(NULL);   /* safe here — write end is already closed in parent */
     }
-
-    /* Close all remaining read ends */
-    for (i = 0; i < n_cmds - 1; i++) close(pipes[i][0]);
 
     return EXEC_OK;
 }

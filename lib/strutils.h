@@ -13,7 +13,7 @@
  * on caller-provided buffers to keep the shell predictable.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef STRUTILS_H

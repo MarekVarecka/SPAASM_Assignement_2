@@ -52,9 +52,9 @@ DEBUG_LOG macro
 #define DEBUG_LOG(fmt, ...) \
     do { \
         if (g_verbose) { \
-            fprintf(stderr, "%s%s:%d%s %s[DEBUG]%s %s%s():%s " fmt "\n", \
+            fprintf(stderr, "%s[DEBUG] %s%s:%d%s  %s%s():%s " fmt "\n", \
+                CLR_CYAN, \
                 CLR_GRAY,  __FILE__, __LINE__, CLR_RESET, \
-                CLR_CYAN,  CLR_RESET, \
                 CLR_BOLD,  __func__,  CLR_RESET, \
                 ##__VA_ARGS__); \
         } \

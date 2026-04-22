@@ -42,6 +42,7 @@ int server_add_conn(server_t *srv, int fd, const char *remote_addr)
         if (!srv->connections[i].active) {
             srv->connections[i].fd     = fd;
             srv->connections[i].active = 1;
+            srv->connections[i].last_active = time(NULL);
 
             /* Copy remote address string safely */
             int j = 0;
@@ -224,6 +225,13 @@ static void handle_client_input(server_t *srv, int fd)
         return;
     }
 
+    for (int i = 0; i < MAX_CONNECTIONS; i++) {
+    if (srv->connections[i].active && srv->connections[i].fd == fd) {
+        srv->connections[i].last_active = time(NULL);
+        break;
+    }
+}
+
     /* Strip trailing \r and \n */
     int len = (int)n;
     while (len > 0 && (buf[len-1] == '\r' || buf[len-1] == '\n')) {
@@ -270,68 +278,72 @@ static void handle_client_input(server_t *srv, int fd)
  * because select() modifies the set in-place.
  * ───────────────────────────────────────────────────────────── */
 
-void server_run(server_t *srv)
-{
-    /* Show prompt on local console */
+#include <time.h>   /* add at top of server.c */
+#include "config.h" /* add at top of server.c */
+
+void server_run(server_t *srv) {
     prompt_show(STDOUT_FILENO);
 
     while (srv->running) {
-
-        /* Copy master set — select() will modify it */
         fd_set read_fds = srv->active_fds;
 
-        int activity = select(srv->max_fd + 1,
-                              &read_fds, NULL, NULL, NULL);
+        /* Use a 1-second wakeup so we can check inactivity */
+        struct timeval tv;
+        tv.tv_sec  = 1;
+        tv.tv_usec = 0;
+
+        int activity = select(srv->max_fd + 1, &read_fds, NULL, NULL,
+                              (g_config.timeout > 0) ? &tv : NULL);
 
         if (activity < 0) {
-            /* EINTR is normal (e.g. from a child signal), just retry */
             DEBUG_ERR("select() returned error — retrying");
             continue;
         }
 
-        /* ── New connection on listening socket ── */
-        if (FD_ISSET(srv->listen_fd, &read_fds)) {
-            handle_new_connection(srv);
+        /* ── Inactivity timeout check (task 11) ── */
+        if (g_config.timeout > 0) {
+            time_t now = time(NULL);
+            for (int i = 0; i < MAX_CONNECTIONS; i++) {
+                conn_t *c = &srv->connections[i];
+                if (!c->active || c->fd == STDIN_FILENO) continue;
+                if (difftime(now, c->last_active) >= g_config.timeout) {
+                    DEBUG_LOG("timeout: closing fd %d (idle %ds)",
+                              c->fd, g_config.timeout);
+                    write(c->fd,
+                          "Connection closed due to inactivity.\r\n", 38);
+                    server_remove_conn(srv, c->fd);
+                }
+            }
         }
 
-        /* ── Local console input (stdin) ── */
+        if (activity == 0) continue; /* pure timeout tick, no I/O */
+
+        /* ── New connection ── */
+        if (FD_ISSET(srv->listen_fd, &read_fds))
+            handle_new_connection(srv);
+
+        /* ── Stdin ── */
         if (FD_ISSET(STDIN_FILENO, &read_fds)) {
             handle_client_input(srv, STDIN_FILENO);
-            /*
-             * After processing stdin, show prompt again
-             * unless the server is halting.
-             */
             if (srv->running) prompt_show(STDOUT_FILENO);
         }
 
-        /* ── Input from connected clients ── */
+        /* ── Client fds ── */
         for (int i = 0; i < MAX_CONNECTIONS; i++) {
             conn_t *c = &srv->connections[i];
             if (c->active && FD_ISSET(c->fd, &read_fds)) {
-                /*
-                 * Save fd before handle_client_input because
-                 * it may call server_remove_conn() which zeroes
-                 * c->fd — we need the original value for FD_ISSET.
-                 */
                 int fd = c->fd;
                 handle_client_input(srv, fd);
-
-                /* Check halt after every connection's input */
                 if (!srv->running) break;
             }
         }
 
-        /*
-         * Rebuild max_fd after potential connection removals.
-         * Without this, select() may watch beyond the highest
-         * valid fd and behave unpredictably.
-         */
+        /* Rebuild max_fd */
         srv->max_fd = srv->listen_fd;
         for (int i = 0; i < MAX_CONNECTIONS; i++) {
             if (srv->connections[i].active &&
-                srv->connections[i].fd > srv->max_fd) {
+                srv->connections[i].fd > srv->max_fd)
                 srv->max_fd = srv->connections[i].fd;
-            }
         }
     }
 
@@ -358,7 +370,7 @@ void server_cleanup(server_t *srv)
             srv->connections[i].fd     = -1;
             srv->connections[i].active =  0;
             DEBUG_LOG("closed connection %d (fd %d)",
-                      i, srv->connections[i].fd);
+                      i, fd);
         }
     }
 
