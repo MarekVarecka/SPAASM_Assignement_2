@@ -11,8 +11,8 @@
 #ifndef SHELL_H
 #define SHELL_H
 
-#include <sys/select.h>    /* fd_set */
-#include <time.h>         /* time_t */
+#include <sys/select.h>
+#include <time.h>
 
 /* ── Build-time constants ──────────────────────────────────── */
 
@@ -20,12 +20,10 @@
 #define SHELL_AUTHOR        "Marek Varečka"
 #define SHELL_PURPOSE       "Interactive client-server shell (SPaASM zadanie 2)"
 
-#define MAX_CONNECTIONS     16      /* max simultaneous client connections  */
+#define MAX_CONNECTIONS     16      /* max simultaneous client connections   */
 #define INPUT_BUF_SIZE      1024    /* max length of a single input line     */
 #define MAX_ARGS            64      /* max arguments per command             */
 #define DEFAULT_PORT        8080    /* default TCP port if -p not given      */
-
-/* ── Connection record ─────────────────────────────────────── */
 
 /*
  * conn_t
@@ -39,8 +37,6 @@ typedef struct {
     int  active;                    /* 1 if slot is occupied, 0 if free        */
     time_t last_active;             /* timestamp of last activity for timeout   */
 } conn_t;
-
-/* ── Server state ──────────────────────────────────────────── */
 
 /*
  * server_t
@@ -58,8 +54,6 @@ typedef struct {
     int      running;                       /* 0 = halt requested              */
 } server_t;
 
-/* ── Shell mode ────────────────────────────────────────────── */
-
 /*
  * shell_mode_t
  * Set by argument parsing in main() to determine behaviour.
@@ -68,8 +62,6 @@ typedef enum {
     MODE_SERVER = 0,    /* default: -s or no arguments */
     MODE_CLIENT = 1     /* -c: connect to server and relay stdin */
 } shell_mode_t;
-
-/* ── Global server pointer ─────────────────────────────────── */
 
 /*
  * Declared extern so commands.c can call halt/abort without

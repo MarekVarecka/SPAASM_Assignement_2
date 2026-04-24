@@ -1,12 +1,12 @@
 /*
-config.h
-
-Global configuration — parsed from pabloshell.conf at startup.
-All other modules (prompt, server, logger) read from g_config
-instead of having their own separate config state.
-
-Platform: Intel x86-64 / Linux
-Author:   Marek Varečka
+ * config.h
+ *
+ * Global configuration — parsed from pabloshell.conf at startup.
+ * All other modules (prompt, server, logger) read from g_config
+ * instead of having their own separate config state.
+ *
+ * Platform: Intel x86-64 / Linux
+ * Author:   Marek Varečka
 */
 
 #ifndef CONFIG_H
@@ -41,31 +41,29 @@ typedef struct {
 } shell_config_t;
 
 /*
-Global config instance — defined in config.c, extern everywhere
-
-    Usage in any module:
-    #include "config.h"
-    if (g_config.timeout > 0) { ... }
+ * Global config instance — defined in config.c, extern everywhere
+ *
+ * Usage in any module:
+ * #include "config.h"
 */
-
 extern shell_config_t g_config;
 
 /*
-config_load()
-    Parses config file into g_config
-    Must be called once from main() before any other module uses g_config.
-    Safe to call with NULL — uses CONFIG_DEFAULT_PATH.
-    Unknown keys are logged as warnings and ignored.
-    Missing keys retain their default values.
-    Returns 0 on success, -1 if file could not be opened.
+ * config_load()
+ * Parses config file into g_config
+ * Must be called once from main() before any other module uses g_config.
+ * Safe to call with NULL — uses CONFIG_DEFAULT_PATH.
+ * Unknown keys are logged as warnings and ignored.
+ * Missing keys retain their default values.
+ * Returns 0 on success, -1 if file could not be opened.
  */
 int config_load(const char *path);
 
 /*
-config_dump()
-    Writes the current g_config contents to the given fd.
-    Used by -v startup logging and for debugging.
-*/
+ * config_dump()
+ * Writes the current g_config contents to the given fd.
+ * Used by -v startup logging and for debugging.
+ */
 void config_dump(int fd);
 
 #endif /* CONFIG_H */

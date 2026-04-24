@@ -11,7 +11,7 @@
  * so responses can be routed back to the correct client.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef COMMANDS_H

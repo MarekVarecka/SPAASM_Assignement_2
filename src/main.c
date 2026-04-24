@@ -247,17 +247,13 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-
-
-    /* Initialise debug/verbose flag [task 13] — must be done
-    * before any DEBUG_LOG calls in server/client code */
+    /* Initialise debug/verbose flag [task 13] */
     debug_init(verbose);
 
     config_load(config_path);
 
     /* ── Timeout priority: -t flag > env var > config file ── */
     if (timeout > 0) {
-        /* -t flag wins over everything */
         g_config.timeout = timeout;
         DEBUG_LOG("timeout overridden by -t flag: %d seconds", timeout);
     } else {

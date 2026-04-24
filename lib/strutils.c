@@ -11,15 +11,11 @@
  * No malloc/free, no global state.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
-#include <string.h>    /* strcmp, strlen — formatting/comparison only */
+#include <string.h>
 #include "strutils.h"
-
-/* ─────────────────────────────────────────────────────────────
- * Internal helper: check if a character is a shell special char
- * ───────────────────────────────────────────────────────────── */
 
 static int is_special(char c)
 {
@@ -32,10 +28,6 @@ static int is_whitespace(char c)
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
 }
 
-/* ─────────────────────────────────────────────────────────────
- * str_has_special()
- * ───────────────────────────────────────────────────────────── */
-
 int str_has_special(const char *s)
 {
     while (*s) {
@@ -44,10 +36,6 @@ int str_has_special(const char *s)
     }
     return 0;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * str_find_special()
- * ───────────────────────────────────────────────────────────── */
 
 const char *str_find_special(const char *s)
 {
@@ -58,19 +46,11 @@ const char *str_find_special(const char *s)
     return (const char *)0;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * str_ltrim()
- * ───────────────────────────────────────────────────────────── */
-
 const char *str_ltrim(const char *s)
 {
     while (*s && is_whitespace(*s)) s++;
     return s;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * str_trim()
- * ───────────────────────────────────────────────────────────── */
 
 char *str_trim(char *s)
 {
@@ -101,11 +81,6 @@ char *str_trim(char *s)
 
     return s;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * str_tokenise()
- * Splits on any whitespace. Skips runs of multiple spaces.
- * ───────────────────────────────────────────────────────────── */
 
 int str_tokenise(char *src, char *tokens[], int max_tokens)
 {
@@ -162,10 +137,6 @@ int str_tokenise_by(char *src, char delim, char *tokens[], int max_tokens)
     return count;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * str_strip_comment()
- * ───────────────────────────────────────────────────────────── */
-
 char *str_strip_comment(char *s)
 {
     char *p = s;
@@ -178,10 +149,6 @@ char *str_strip_comment(char *s)
     }
     return s;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * str_has_continuation()
- * ───────────────────────────────────────────────────────────── */
 
 int str_has_continuation(char *s)
 {
@@ -199,10 +166,6 @@ int str_has_continuation(char *s)
     return 0;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * str_copy()
- * ───────────────────────────────────────────────────────────── */
-
 char *str_copy(char *dst, const char *src, int n)
 {
     int i = 0;
@@ -214,18 +177,10 @@ char *str_copy(char *dst, const char *src, int n)
     return dst;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * str_equals()
- * ───────────────────────────────────────────────────────────── */
-
 int str_equals(const char *a, const char *b)
 {
     return strcmp(a, b) == 0;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * str_starts_with()
- * ───────────────────────────────────────────────────────────── */
 
 int str_starts_with(const char *s, const char *prefix)
 {

@@ -3,17 +3,14 @@
  *
  * Declarations for client mode (-c flag).
  * In client mode the program connects to a running server
- * instance via TCP socket and acts as a transparent relay:
- *
- *   stdin  ──► socket ──► server (commands go in)
- *   socket ──► stdout     (server responses come out)
+ * instance via TCP socket and acts as a transparent relay
  *
  * Both directions are monitored simultaneously via select()
  * so the client can receive server output (prompt, command
  * results) while still accepting new input from the user.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef CLIENT_H

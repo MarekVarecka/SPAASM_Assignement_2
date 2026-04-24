@@ -3,42 +3,28 @@
  *
  * Client mode implementation (-c flag).
  *
- * Connects to the shell server via TCP and enters a
- * bidirectional relay loop:
- *
- *   ┌──────────┐   stdin    ┌────────┐   TCP socket  ┌────────┐
- *   │  user    │ ─────────► │ client │ ────────────► │ server │
- *   │ terminal │ ◄───────── │        │ ◄──────────── │        │
- *   └──────────┘   stdout   └────────┘               └────────┘
+ * Connects to the shell server via TCP
  *
  * select() monitors both stdin and the socket each iteration
  * so neither direction blocks the other.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #include <sys/types.h>
-#include <sys/socket.h>    /* socket, connect              */
-#include <sys/select.h>    /* select, fd_set               */
-#include <netinet/in.h>    /* sockaddr_in, htons           */
-#include <arpa/inet.h>     /* inet_addr                    */
-#include <unistd.h>        /* close, STDIN_FILENO          */
-#include <string.h>        /* memset                       */
-#include <stdio.h>         /* snprintf                     */
+#include <sys/socket.h>
+#include <sys/select.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <string.h>
+#include <stdio.h>
 
 #include "client.h"
 #include "debug.h"
-#include "shell.h"         /* INPUT_BUF_SIZE               */
+#include "shell.h"
 
-/* ─────────────────────────────────────────────────────────────
- * client_connect()
- *
- * Creates a TCP socket and connects it to host:port.
- * Uses inet_addr() for IPv4 address parsing — this is
- * address conversion, not system info gathering, so it
- * does not conflict with task 6 requirements.
- * ───────────────────────────────────────────────────────────── */
 
 int client_connect(const char *host, int port)
 {
@@ -71,21 +57,6 @@ int client_connect(const char *host, int port)
     return sock_fd;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * client_run()
- *
- * Bidirectional relay loop using select():
- *
- *   Each iteration monitors two fds:
- *     STDIN_FILENO  — user typed something → send to server
- *     sock_fd       — server sent something → print to stdout
- *
- *   Loop exits when:
- *     - stdin returns 0 bytes (EOF / Ctrl+D)
- *     - socket returns 0 bytes (server closed connection)
- *     - any read/write returns an error
- * ───────────────────────────────────────────────────────────── */
-
 void client_run(int sock_fd)
 {
     char buf[INPUT_BUF_SIZE];
@@ -114,7 +85,7 @@ void client_run(int sock_fd)
             if (n <= 0) {
                 /* Server closed connection */
                 const char *msg = "\nConnection closed by server.\n";
-                write(STDOUT_FILENO, msg, 30);
+                write(STDOUT_FILENO, msg, strlen(msg));
                 DEBUG_LOG("server closed connection on fd %d", sock_fd);
                 running = 0;
                 break;
@@ -137,7 +108,7 @@ void client_run(int sock_fd)
                  * than detecting a broken pipe.
                  */
                 const char *quit_cmd = "quit\n";
-                write(sock_fd, quit_cmd, 5);
+                write(sock_fd, quit_cmd, strlen(quit_cmd));
                 DEBUG_LOG("stdin EOF — sending quit to server");
                 running = 0;
                 break;

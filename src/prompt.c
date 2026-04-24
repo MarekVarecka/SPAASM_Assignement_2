@@ -151,14 +151,13 @@ int prompt_build(char *out_buf)
 }
 
 /*
-prompt_show()
-
-    Builds the prompt then writes it to the given fd
-    This allows showing the prompt both on the local terminal (fd=1)
-    and over a socket connection to a remote client.
-
-    Failures in prompt_build fall back to a static minimal prompt
-    so the shell remains usable even if syscalls partially fail.
+ * prompt_show()
+ *
+ * Builds the prompt then writes it to the given fd
+ * This allows showing the prompt both on the local terminal (fd=1)
+ * and over a socket connection to a remote client.
+ * Failures in prompt_build fall back to a static minimal prompt
+ * so the shell remains usable even if syscalls partially fail.
 */
 void prompt_show(int fd) {
     char buf[PROMPT_MAX_LEN];
@@ -166,7 +165,7 @@ void prompt_show(int fd) {
     if (prompt_build(buf) < 0) {
         const char *fallback = "shell$ ";
         if (fd == STDOUT_FILENO)
-            write(STDERR_FILENO, "", 0); /* flush nothing — just a barrier */
+            write(STDERR_FILENO, "", 0);
 
         write(fd, "\r\n", 2);
         write(fd, fallback, 7);

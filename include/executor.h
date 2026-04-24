@@ -14,12 +14,10 @@
  *
  * All process management uses raw syscalls:
  *   fork, execvp, wait, pipe, dup2, open, close
- *
- * popen() and similar wrappers are explicitly NOT used
- * per the assignment requirements.
+
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef EXECUTOR_H
@@ -33,11 +31,11 @@
  * what happened after attempting to run a line.
  */
 typedef enum {
-    EXEC_OK       = 0,   /* command ran successfully                  */
-    EXEC_QUIT     = 1,   /* internal quit command was encountered     */
-    EXEC_HALT     = 2,   /* internal halt command was encountered     */
-    EXEC_ERROR    = 3,   /* execution failed (fork, exec, etc.)       */
-    EXEC_EMPTY    = 4    /* line was empty or comment-only            */
+    EXEC_EMPTY    = 0,   /* line was empty or comment-only            */
+    EXEC_OK       = 1,   /* command ran successfully                  */
+    EXEC_QUIT     = 2,   /* internal quit command was encountered     */
+    EXEC_HALT     = 3,   /* internal halt command was encountered     */
+    EXEC_ERROR    = 4,   /* execution failed (fork, exec, etc.)       */
 } exec_result_t;
 
 /*

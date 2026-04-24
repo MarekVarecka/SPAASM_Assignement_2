@@ -4,26 +4,18 @@
  * Server-side implementation: socket setup, select() loop,
  * connection management, and input dispatching.
  *
- * Architecture:
- *   - One listening socket accepts new TCP connections.
- *   - All active fds (listen + clients + stdin) are monitored
- *     by a single select() call each iteration.
- *   - Input lines from any fd are passed to executor_run().
- *   - The server also accepts commands from its own stdin,
- *     treating it as connection index 0 (local console).
- *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #include <sys/types.h>
-#include <sys/socket.h>    /* socket, bind, listen, accept  */
-#include <netinet/in.h>    /* sockaddr_in                   */
-#include <arpa/inet.h>     /* inet_ntoa                     */
-#include <unistd.h>        /* close, read, write            */
-#include <string.h>        /* memset, strncpy               */
-#include <stdio.h>         /* snprintf                      */
-#include <errno.h>         /* errno                         */
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <string.h>
+#include <stdio.h>
+#include <errno.h>
 #include <string.h>
 
 #include "server.h"
@@ -31,10 +23,6 @@
 #include "executor.h"
 #include "prompt.h"
 #include "debug.h"
-
-/* ─────────────────────────────────────────────────────────────
- * server_add_conn()
- * ───────────────────────────────────────────────────────────── */
 
 int server_add_conn(server_t *srv, int fd, const char *remote_addr)
 {
@@ -65,10 +53,6 @@ int server_add_conn(server_t *srv, int fd, const char *remote_addr)
     return -1;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * server_remove_conn()
- * ───────────────────────────────────────────────────────────── */
-
 void server_remove_conn(server_t *srv, int fd)
 {
     for (int i = 0; i < MAX_CONNECTIONS; i++) {
@@ -89,13 +73,13 @@ void server_remove_conn(server_t *srv, int fd)
     DEBUG_ERR("server_remove_conn: fd %d not found in connections", fd);
 }
 
-/* ─────────────────────────────────────────────────────────────
+/*
  * server_init()
  *
  * Creates and binds a TCP socket, sets SO_REUSEADDR to avoid
  * "address already in use" errors on quick restarts, then
  * calls listen().
- * ───────────────────────────────────────────────────────────── */
+ */
 
 int server_init(server_t *srv, int port)
 {
@@ -156,13 +140,13 @@ int server_init(server_t *srv, int port)
     return 0;
 }
 
-/* ─────────────────────────────────────────────────────────────
+/*
  * handle_new_connection()
  *
  * Accepts a pending connection on listen_fd, formats the
  * remote address string, registers it in conn table, and
  * sends the initial prompt.
- * ───────────────────────────────────────────────────────────── */
+ */
 
 static void handle_new_connection(server_t *srv)
 {
@@ -202,14 +186,6 @@ static void handle_new_connection(server_t *srv)
     prompt_show(client_fd);
 }
 
-/* ─────────────────────────────────────────────────────────────
- * handle_client_input()
- *
- * Reads one line of input from a client fd, null-terminates it,
- * strips trailing \r\n, and passes it to executor_run().
- * Handles the return value to decide whether to close the
- * connection or keep it alive.
- * ───────────────────────────────────────────────────────────── */
 
 static void handle_client_input(server_t *srv, int fd)
 {

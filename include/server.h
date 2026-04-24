@@ -11,7 +11,7 @@
  * the active connections list.
  *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #ifndef SERVER_H

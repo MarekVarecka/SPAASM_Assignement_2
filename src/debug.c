@@ -1,14 +1,11 @@
 /*
-
-debug.c
-
-FOR OPTIONAL TASK 13
-
-    Implements the global verbose flag and its initializer.
-    The actual logging is done via macros in debug.h
-
-Platform: Intel x86-64 / Linux
-Author:   Marek Varečka
+ * debug.c
+ * FOR OPTIONAL TASK 13
+ * Implements the global verbose flag and its initializer.
+ * The actual logging is done via macros in debug.h
+ *
+ * Platform: Intel x86-64 / Linux
+ * Author:   Marek Varečka
  */
 
 #include "debug.h"

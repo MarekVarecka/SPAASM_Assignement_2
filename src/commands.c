@@ -4,14 +4,8 @@
  * Implementation of all internal shell commands.
  * Responses are written directly to the originating fd
  *
- * Internal commands implemented:
- *   help        — usage and author info
- *   quit        — close the calling connection
- *   halt        — stop accepting new connections and shut down
- *   abort n     — [task 4] forcefully terminate connection n by index
- *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #include <string.h>    /* strcmp, strncmp, strtol */
@@ -22,26 +16,12 @@
 #include "shell.h"
 #include "debug.h"
 
-/* ─────────────────────────────────────────────────────────────
- * Internal helper: write a string literal to an fd.
- * Calculates length at runtime — avoids sizeof() pitfalls with
- * pointers passed as const char *.
- * ───────────────────────────────────────────────────────────── */
-
 static void reply(int fd, const char *msg)
 {
     int len = 0;
     while (msg[len]) len++;
     write(fd, msg, len);
 }
-
-/* ─────────────────────────────────────────────────────────────
- * cmd_help()
- *
- * Prints author, program purpose, usage, and the full list of
- * internal commands to from_fd.
- * Also called when the program is started with -h.
- * ───────────────────────────────────────────────────────────── */
 
 cmd_result_t cmd_help(int from_fd)
 {
@@ -81,31 +61,19 @@ cmd_result_t cmd_help(int from_fd)
     return CMD_OK;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * cmd_quit()
- *
- * Signals the server loop to close the connection that sent
- * this command. The actual close() is done by the caller
- * (server.c) upon receiving CMD_QUIT — not here — so we do
- * not double-close the fd.
- * ───────────────────────────────────────────────────────────── */
-
 cmd_result_t cmd_quit(int from_fd, server_t *srv)
 {
-    (void)srv; /* not needed here but kept for consistent signature */
+    (void)srv;
+
+    if (from_fd == 0) {
+        reply(from_fd, "quit: cannot close standard input.\r\n");
+        return CMD_ERROR;
+    }
 
     reply(from_fd, "Bye.\r\n");
     DEBUG_LOG("quit received on fd %d", from_fd);
     return CMD_QUIT;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * cmd_halt()
- *
- * Sets srv->running = 0 which causes the server select() loop
- * to exit cleanly after the current iteration. All connections
- * are closed by server.c during teardown.
- * ───────────────────────────────────────────────────────────── */
 
 cmd_result_t cmd_halt(int from_fd, server_t *srv)
 {
@@ -114,19 +82,6 @@ cmd_result_t cmd_halt(int from_fd, server_t *srv)
     srv->running = 0;
     return CMD_HALT;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * cmd_abort()
- *
- * [Optional task 4] — forcefully closes connection target_id.
- *
- * target_id is the index into srv->connections[].
- * Validates the index, checks the slot is active, sends a
- * notice to the target fd, then closes and marks it free.
- *
- * The calling connection (from_fd) receives a confirmation or
- * an error message if the id is invalid.
- * ───────────────────────────────────────────────────────────── */
 
 cmd_result_t cmd_abort(int from_fd, server_t *srv, int target_id)
 {
@@ -195,20 +150,6 @@ cmd_result_t cmd_cd(int from_fd, const char *path)
     DEBUG_LOG("cd to '%s' on fd %d", path, from_fd);
     return CMD_OK;
 }
-
-/* ─────────────────────────────────────────────────────────────
- * cmd_dispatch()
- *
- * Tokenises the first word of line and routes to the correct
- * handler. Returns CMD_NOT_FOUND if no internal command matches
- * so executor.c can handle it as an external command.
- *
- * Handles:
- *   "help"
- *   "quit"
- *   "halt"
- *   "abort <n>"
- * ───────────────────────────────────────────────────────────── */
 
 cmd_result_t cmd_dispatch(const char *line, int from_fd, server_t *srv)
 {

@@ -3,37 +3,18 @@
  *
  * Command execution engine for the interactive shell.
  *
- * Processing pipeline for each input line:
- *
- *   raw line
- *     │
- *     ├─ str_strip_comment()     strip everything after #
- *     ├─ str_trim()              remove surrounding whitespace
- *     ├─ str_has_continuation()  handle trailing backslash
- *     ├─ str_tokenise_by(';')    split into segments
- *     │
- *     └─ for each segment:
- *           ├─ cmd_dispatch()        try internal command first
- *           └─ exec_single()         otherwise:
- *                 ├─ str_tokenise_by('|')   split on pipes
- *                 └─ if n_cmds == 1:
- *                 │     parse < and > redirections
- *                 │     exec_simple()
- *                 └─ if n_cmds > 1:
- *                       exec_pipeline()
- *
  * Platform: Intel x86-64 / Linux
- * Author:   [Your Name]
+ * Author:   Marek Varečka
  */
 
 #define _GNU_SOURCE
-#include <fcntl.h>      /* pipe2, O_CLOEXEC                */
-#include <unistd.h>     /* fork, dup2, close, pipe, execvp */
-#include <sys/wait.h>   /* waitpid                         */
-#include <sys/types.h>  /* pid_t                           */
-#include <fcntl.h>      /* open, O_RDONLY, O_WRONLY etc.   */
-#include <string.h>     /* memset                          */
-#include <stdio.h>      /* snprintf — error messages only  */
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <sys/types.h>
+#include <fcntl.h>
+#include <string.h>
+#include <stdio.h>
 
 #include "executor.h"
 #include "commands.h"
@@ -41,9 +22,6 @@
 #include "debug.h"
 #include "strutils.h"
 
-/* ─────────────────────────────────────────────────────────────
- * Internal helper: send an error message back to the client fd
- * ───────────────────────────────────────────────────────────── */
 
 static void exec_err(int from_fd, const char *msg)
 {
@@ -51,18 +29,6 @@ static void exec_err(int from_fd, const char *msg)
     while (msg[len]) len++;
     write(from_fd, msg, len);
 }
-
-/* ─────────────────────────────────────────────────────────────
- * exec_simple()
- *
- * Forks a child process to run argv[0] with execvp.
- * Before exec, sets up:
- *   - stdin  redirection if in_fd  >= 0  (dup2 then close)
- *   - stdout redirection if out_fd >= 0  (dup2 then close)
- *   - stdout to from_fd  if out_fd == -1 (socket output)
- *
- * Parent waits for child with waitpid().
- * ───────────────────────────────────────────────────────────── */
 
 exec_result_t exec_simple(char **argv, int in_fd, int out_fd, int from_fd)
 {
@@ -115,149 +81,95 @@ exec_result_t exec_simple(char **argv, int in_fd, int out_fd, int from_fd)
     return EXEC_OK;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * exec_pipeline()
- *
- * Runs n_cmds commands connected by pipes:
- *
- *   cmd[0] stdout ──pipe──► cmd[1] stdin
- *   cmd[1] stdout ──pipe──► cmd[2] stdin
- *   ...
- *   cmd[n-1] stdout ──────► from_fd  (back to client)
- *
- * Each command is tokenised and run as a child via exec_simple().
- * All pipe fds are tracked and closed in the parent after forking.
- * ───────────────────────────────────────────────────────────── */
-
-// exec_result_t exec_pipeline(char **cmds, int n_cmds, int from_fd)
-// {
-//     int pipes[MAX_ARGS][2];
-//     pid_t pids[MAX_ARGS];
-//     int i;
-
-//     /* Create all pipes upfront */
-//     for (i = 0; i < n_cmds - 1; i++) {
-//         if (pipe(pipes[i]) < 0) {
-//             exec_err(from_fd, "executor: pipe() failed\r\n");
-//             return EXEC_ERROR;
-//         }
-//     }
-
-//     /* Fork ALL children first — do NOT wait inside the loop */
-//     for (i = 0; i < n_cmds; i++) {
-//         char *trimmed = str_trim(cmds[i]);
-//         char *argv[MAX_ARGS];
-//         int argc = str_tokenise(trimmed, argv, MAX_ARGS);
-//         argv[argc] = NULL;
-//         if (argc == 0) { pids[i] = -1; continue; }
-
-//         int in_fd  = (i == 0)          ? -1          : pipes[i-1][0];
-//         int out_fd = (i == n_cmds - 1) ? -1          : pipes[i][1];
-//         int actual_out = (out_fd >= 0) ? out_fd : from_fd;
-
-//         pids[i] = fork();
-//         if (pids[i] < 0) {
-//             exec_err(from_fd, "executor: fork() failed\r\n");
-//             return EXEC_ERROR;
-//         }
-
-//         if (pids[i] == 0) {
-//             /* ── Child ── */
-//             if (in_fd >= 0) {
-//                 if (dup2(in_fd, STDIN_FILENO) < 0) _exit(1);
-//             }
-//             if (dup2(actual_out, STDOUT_FILENO) < 0) _exit(1);
-//             if (dup2(actual_out, STDERR_FILENO) < 0) _exit(1);
-
-//             /* Close ALL pipe ends in child — O_CLOEXEC handles this
-//                if you used pipe2, otherwise close manually */
-//             for (int j = 0; j < n_cmds - 1; j++) {
-//                 close(pipes[j][0]);
-//                 close(pipes[j][1]);
-//             }
-
-//             execvp(argv[0], argv);
-//             write(STDERR_FILENO, "command not found\r\n", 19);
-//             _exit(127);
-//         }
-
-//         /* ── Parent: close pipe ends we no longer need after each fork ── */
-//         if (in_fd >= 0)  close(in_fd);   /* read end of previous pipe */
-//         if (out_fd >= 0) close(out_fd);  /* write end of current pipe */
-//     }
-
-//     /* Now wait for ALL children */
-//     for (i = 0; i < n_cmds; i++) {
-//         if (pids[i] > 0) waitpid(pids[i], NULL, 0);
-//     }
-
-//     return EXEC_OK;
-// }
-
 exec_result_t exec_pipeline(char **cmds, int n_cmds, int from_fd)
 {
     int fd_in = -1;   /* -1 means "use default stdin", same as their fd_in=0 */
 
     for (int i = 0; i < n_cmds; i++) {
-        char *trimmed = str_trim(cmds[i]);
-        char *argv[MAX_ARGS];
-        int argc = str_tokenise(trimmed, argv, MAX_ARGS);
-        argv[argc] = NULL;
-        if (argc == 0) continue;
+    char *trimmed = str_trim(cmds[i]);
 
-        int fd[2];
-        int has_next = (i < n_cmds - 1);
+    /* First tokenise on whitespace */
+    char *tokens[MAX_ARGS];
+    int n_tokens = str_tokenise(trimmed, tokens, MAX_ARGS);
 
-        /* Only create a pipe if there is a next command */
-        if (has_next) {
-            if (pipe(fd) < 0) {
-                exec_err(from_fd, "executor: pipe() failed\r\n");
+    /* Then separate redirections from real argv */
+    char *argv[MAX_ARGS];
+    int argc   = 0;
+    int out_fd = -1;   /* explicit file redirection for this stage */
+    int in_fd_file = -1;
+
+    for (int j = 0; j < n_tokens; j++) {
+        if (strcmp(tokens[j], ">") == 0 && j + 1 < n_tokens) {
+            j++;
+            out_fd = open(tokens[j], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (out_fd < 0) {
+                exec_err(from_fd, "executor: cannot open output file\r\n");
                 return EXEC_ERROR;
             }
-        }
-
-        pid_t pid = fork();
-        if (pid < 0) {
-            exec_err(from_fd, "executor: fork() failed\r\n");
-            return EXEC_ERROR;
-        }
-
-        if (pid == 0) {
-            /* ── Child ── */
-            if (fd_in >= 0)
-                dup2(fd_in, STDIN_FILENO);   /* read from previous pipe */
-
-            if (has_next)
-                dup2(fd[1], STDOUT_FILENO);  /* write to next pipe */
-            else {
-                /* Last command — send output back to client */
-                int actual_out = (from_fd == STDIN_FILENO)
-                                 ? STDOUT_FILENO : from_fd;
-                dup2(actual_out, STDOUT_FILENO);
-                dup2(actual_out, STDERR_FILENO);
+        } else if (strcmp(tokens[j], "<") == 0 && j + 1 < n_tokens) {
+            j++;
+            in_fd_file = open(tokens[j], O_RDONLY);
+            if (in_fd_file < 0) {
+                exec_err(from_fd, "executor: cannot open input file\r\n");
+                return EXEC_ERROR;
             }
-
-            /* Close all pipe fds in child before exec */
-            if (fd_in >= 0) close(fd_in);
-            if (has_next) { close(fd[0]); close(fd[1]); }
-
-            execvp(argv[0], argv);
-            write(STDERR_FILENO, "command not found\r\n", 19);
-            _exit(127);
-        }
-
-        /* ── Parent ── */
-        if (fd_in >= 0) close(fd_in);   /* done with previous read end */
-        if (has_next) {
-            close(fd[1]);               /* close write end — child has it */
-            fd_in = fd[0];              /* carry read end to next iteration */
         } else {
-            fd_in = -1;
+            argv[argc++] = tokens[j];
         }
+    }
+    argv[argc] = NULL;
+    if (argc == 0) continue;
 
-        wait(NULL);   /* safe here — write end is already closed in parent */
+    int fd[2];
+    int has_next = (i < n_cmds - 1);
+    if (has_next && pipe(fd) < 0) {
+        exec_err(from_fd, "executor: pipe() failed\r\n");
+        return EXEC_ERROR;
     }
 
+    pid_t pid = fork();
+    if (pid == 0) {
+        /* stdin: file redirect beats pipe */
+        if (in_fd_file >= 0)
+            dup2(in_fd_file, STDIN_FILENO);
+        else if (fd_in >= 0)
+            dup2(fd_in, STDIN_FILENO);
+
+        /* stdout: file redirect beats pipe beats socket */
+        if (out_fd >= 0) {
+            dup2(out_fd, STDOUT_FILENO);
+        } else if (has_next) {
+            dup2(fd[1], STDOUT_FILENO);
+        } else {
+            int actual_out = (from_fd == STDIN_FILENO)
+                             ? STDOUT_FILENO : from_fd;
+            dup2(actual_out, STDOUT_FILENO);
+            dup2(actual_out, STDERR_FILENO);
+        }
+
+        /* Close everything in child */
+        if (fd_in >= 0)    close(fd_in);
+        if (in_fd_file >= 0) close(in_fd_file);
+        if (out_fd >= 0)   close(out_fd);
+        if (has_next) { close(fd[0]); close(fd[1]); }
+
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+
+    /* Parent cleanup */
+    if (fd_in >= 0)      close(fd_in);
+    if (in_fd_file >= 0) close(in_fd_file);
+    if (out_fd >= 0)     close(out_fd);
+    if (has_next) {
+        close(fd[1]);
+        fd_in = fd[0];
+    } else {
+        fd_in = -1;
+    }
+
+    wait(NULL);
+}
     return EXEC_OK;
 }
 
@@ -349,17 +261,7 @@ exec_result_t exec_single(char *segment, int from_fd, server_t *srv)
  *
  * Top-level entry point called by the server loop for every
  * line of input received from a client.
- *
- * Processing order:
- *   1. Strip comments (#)
- *   2. Trim whitespace
- *   3. Check for line continuation (\)  [stored for caller]
- *   4. Split on ';' into segments
- *   5. For each segment:
- *        a. Try cmd_dispatch() for internal commands
- *        b. Otherwise exec_single()
- *   6. Return the most significant result
- * ───────────────────────────────────────────────────────────── */
+ */
 
 exec_result_t executor_run(char *line, int from_fd, server_t *srv)
 {

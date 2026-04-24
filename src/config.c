@@ -14,23 +14,18 @@ Platform: Intel x86-64 / Linux
 Author:   Marek Varečka
 */
 
-#include <stdio.h>      /* fprintf, stderr          */
-#include <stdlib.h>     /* atoi, exit               */
-#include <string.h>     /* strcmp                   */
-#include <unistd.h>     /* STDOUT_FILENO            */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 #include "config.h"
 #include "debug.h"
-
-/*
-    Global config instance with compiled-in defaults
-*/
 
 shell_config_t g_config = {
     .logfile   = "",    // logs to stderr
     .timeout   = 0,     // no timeout
     .separator = "",    // no separator
-    // .separator = "\ue0b0",    // arrow separator
 
     .time_seg  = { 1, "green",  ""  },
     .user_seg  = { 1, "green",  ""  },
@@ -108,11 +103,10 @@ static void parse_string_value(const char *raw, char *dst, int dst_len)
 }
 
 /*
-parse_line()
-
-    Splits one line at '=' into key and raw value strings.
-    Returns 1 if a valid key=value pair was found, 0 otherwise.
-*/
+ * parse_line()
+ * Splits one line at '=' into key and raw value strings.
+ * Returns 1 if a valid key=value pair was found, 0 otherwise.
+ */
 static int parse_line(char *line,
                       char *key,
                       char *val) {
@@ -165,10 +159,9 @@ static int parse_line(char *line,
 }
 
 /*
-config_load
-
-    Reads config file and parses values into g_config
-*/
+ * config_load
+ * Reads config file and parses values into g_config
+ */
 int config_load(const char *path) {
 
     const char *fpath = path ? path : CONFIG_DEFAULT_PATH;
@@ -235,10 +228,10 @@ int config_load(const char *path) {
 }
 
 /*
-config_dump()
-
-    Prints all current config values to fd.
-    Called during verbose startup so you can verify what was loaded.
+ * config_dump()
+ *
+ * Prints all current config values to fd.
+ * Called during verbose startup so you can verify what was loaded.
 */
 
 void config_dump(int fd)
