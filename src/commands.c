@@ -50,10 +50,8 @@ cmd_result_t cmd_help(int from_fd)
         "Special characters:\r\n"
         "  #                   comment — rest of line is ignored\r\n"
         "  ;                   command separator\r\n"
-        "  <                   redirect stdin from file\r\n"
         "  >                   redirect stdout to file\r\n"
         "  |                   pipe output of one command to next\r\n"
-        "  \\                   line continuation\r\n"
         "\r\n"
     );
 

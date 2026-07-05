@@ -26,9 +26,9 @@ shell/
 │   ├── config.c
 │   └── debug.c
 │
-├── lib/
-│   ├── strutils.h           # String utility
-│   └── strutils.c
+└── lib/
+    ├── strutils.h           # String utility
+    └── strutils.c
 
 ```
 

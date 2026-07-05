@@ -36,6 +36,7 @@ shell_config_t g_config = {
  * unicode_to_utf8()
  * Converts a Unicode codepoint to UTF-8 bytes written into dst.
  * Returns number of bytes written (1-3 for BMP codepoints).
+ * Generetad funtion by LLM
  */
 static int unicode_to_utf8(unsigned int cp, char *dst)
 {
@@ -62,6 +63,7 @@ static int unicode_to_utf8(unsigned int cp, char *dst)
  *   - Unquoted values are copied as-is
  *
  * Writes result into dst (dst_len bytes max, null-terminated).
+ * Generated function by LLM
  */
 static void parse_string_value(const char *raw, char *dst, int dst_len)
 {
@@ -213,9 +215,9 @@ int config_load(const char *path) {
         // Hostname segment
         else if (strcmp(key, "hostname")   == 0)
             g_config.host_seg.enabled = atoi(val);
-        else if (strcmp(key, "fghostname") == 0)
+        else if (strcmp(key, "fg_hostname") == 0)
             strncpy(g_config.host_seg.fg, val, CFG_COLOR_LEN - 1);
-        else if (strcmp(key, "bghostname") == 0)
+        else if (strcmp(key, "bg_hostname") == 0)
             strncpy(g_config.host_seg.bg, val, CFG_COLOR_LEN - 1);
 
         else
